@@ -1947,33 +1947,6 @@ a.trace-title:hover {
 }
 
 /* ============================================================
-   THEME TOGGLE
-   ============================================================ */
-
-.theme-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 9px 13px;
-    border-radius: var(--radius-md);
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-default);
-    color: var(--text-primary);
-    cursor: pointer;
-    transition: border-color var(--transition-fast), transform var(--transition-fast);
-}
-
-.theme-toggle:hover {
-    border-color: var(--text-tertiary);
-    transform: translateY(-1px);
-}
-
-.theme-toggle-label {
-    font-size: 0.78rem;
-    font-weight: 500;
-}
-
-/* ============================================================
    ERROR STATE
    ============================================================ */
 
@@ -2057,13 +2030,18 @@ a.trace-title:hover {
     padding: 24px;
 }
 
-.login-theme-toggle {
+/* Cursor-reactive galaxy behind the form (components/GalaxyField.js). */
+.galaxy-field {
     position: absolute;
-    top: 22px;
-    right: 22px;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
 }
 
 .login-card {
+    position: relative;
+    z-index: var(--z-base);
     width: 100%;
     max-width: 380px;
     animation: fadeUp 0.55s ease both;
@@ -2073,7 +2051,7 @@ a.trace-title:hover {
     font-family: var(--font-display);
     font-size: 1.3rem;
     color: var(--text-primary);
-    margin-bottom: 48px;
+    margin-bottom: 28px;
     letter-spacing: -0.01em;
 }
 
@@ -2084,23 +2062,50 @@ a.trace-title:hover {
 .login-title {
     font-family: var(--font-display);
     font-weight: 400;
-    font-size: 2.375rem;
-    line-height: 1.12;
-    letter-spacing: -0.015em;
-    color: var(--text-primary);
-    margin-bottom: 10px;
+    font-size: clamp(3rem, 14vw, 3.9rem);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    margin-bottom: 18px;
+}
+
+/* Text lights up around the point the stars orbit;
+   GalaxyField.js keeps --glow-x / --glow-y up to date. */
+.login-glow-text {
+    --glow-base: var(--text-primary);
+    --glow-near: #e07a50;
+    --glow-mid: #e0b04f;
+    --glow-far: var(--accent);
+    color: transparent;
+    background: radial-gradient(circle 250px at var(--glow-x, -999px) var(--glow-y, -999px),
+            var(--glow-near), var(--glow-mid) 35%, var(--glow-far) 68%, var(--glow-base)) var(--glow-base);
+    -webkit-background-clip: text;
+    background-clip: text;
+}
+
+.login-title .login-glow-text {
+    display: block;
+    width: fit-content;
+    /* Room for descenders and the italic overhang, which the clip would cut. */
+    padding: 0 0.08em 0.14em 0;
+    margin-bottom: -0.14em;
 }
 
 .login-title-em {
+    --glow-base: var(--text-secondary);
     font-style: italic;
-    color: var(--text-secondary);
 }
 
 .login-subtitle {
     font-size: 0.9rem;
     line-height: 1.55;
-    color: var(--text-secondary);
-    margin-bottom: 30px;
+    margin-bottom: 22px;
+}
+
+.login-subtitle.login-glow-text {
+    --glow-base: var(--text-secondary);
+    --glow-near: var(--text-primary);
+    --glow-mid: var(--text-primary);
+    --glow-far: var(--text-primary);
 }
 
 .login-form {
@@ -2189,6 +2194,8 @@ a.trace-title:hover {
 .login-google-wrapper {
     display: flex;
     justify-content: center;
+    /* Matches Google's iframe, which otherwise gets an opaque white backing. */
+    color-scheme: light;
 }
 
 .login-google-fallback {

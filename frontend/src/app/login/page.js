@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { useAuth } from "@/hooks/useAuth";
-import ThemeToggle from "@/components/ThemeToggle";
+import GalaxyField from "@/components/GalaxyField";
 
 export default function LoginPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -50,7 +50,7 @@ export default function LoginPage() {
         });
         window.google.accounts.id.renderButton(
           document.getElementById("google-signin-btn"),
-          { type: "standard", theme: "outline", size: "large", width: "100%" }
+          { type: "standard", theme: "filled_black", size: "large" }
         );
       }
     };
@@ -89,9 +89,7 @@ export default function LoginPage() {
 
   return (
     <main className="login-page">
-      <div className="login-theme-toggle">
-        <ThemeToggle showLabel />
-      </div>
+      <GalaxyField busy={isLoading} error={error} />
 
       <motion.div
         className="login-card"
@@ -104,13 +102,14 @@ export default function LoginPage() {
         </div>
 
         <h1 className="login-title">
-          {isLogin ? "Ask better" : "Start asking"}
-          <br />
-          <span className="login-title-em">
+          <span className="login-glow-text" data-glow>
+            {isLogin ? "Ask better" : "Start asking"}
+          </span>{" "}
+          <span className="login-glow-text login-title-em" data-glow>
             {isLogin ? "questions." : "better."}
           </span>
         </h1>
-        <p className="login-subtitle">
+        <p className="login-glow-text login-subtitle" data-glow>
           A research agent that plans, searches the web, reads the sources, and
           writes you a cited answer.
         </p>
