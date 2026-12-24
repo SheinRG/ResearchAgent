@@ -10,6 +10,17 @@ import re
 
 # --- Auth Schemas ---
 
+def check_password_policy(v: str) -> str:
+    """Enforce password policy: min 8 chars, at least 1 uppercase, 1 number."""
+    if len(v) < 8:
+        raise ValueError("Password must be at least 8 characters")
+    if not re.search(r"[A-Z]", v):
+        raise ValueError("Password must contain at least one uppercase letter")
+    if not re.search(r"\d", v):
+        raise ValueError("Password must contain at least one number")
+    return v
+
+
 class RegisterRequest(BaseModel):
     """User registration request."""
     email: str = Field(..., description="User email")
@@ -19,20 +30,40 @@ class RegisterRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def validate_password(cls, v: str) -> str:
-        """Enforce password policy: min 8 chars, at least 1 uppercase, 1 number."""
-        if len(v) < 8:
-            raise ValueError("Password must be at least 8 characters")
-        if not re.search(r"[A-Z]", v):
-            raise ValueError("Password must contain at least one uppercase letter")
-        if not re.search(r"\d", v):
-            raise ValueError("Password must contain at least one number")
-        return v
+        return check_password_policy(v)
 
 
 class LoginRequest(BaseModel):
     """User login request."""
     email: str = Field(..., description="User email")
     password: str = Field(..., description="User password")
+
+
+class ForgotPasswordRequest(BaseModel):
+    """Ask for a password reset link."""
+    email: str = Field(..., min_length=3, max_length=320)
+
+
+class ResetPasswordRequest(BaseModel):
+    """Set a new password using a reset link's token."""
+    token: str = Field(..., min_length=20, max_length=200)
+    password: str
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        return check_password_policy(v)
+
+
+class ChangePasswordRequest(BaseModel):
+    """Set or change the password of the signed-in user."""
+    current_password: str = Field(default="", description="Required if one is already set")
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        return check_password_policy(v)
 
 
 class GoogleAuthRequest(BaseModel):

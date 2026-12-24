@@ -3,9 +3,9 @@
 import { usePathname } from "next/navigation";
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 
-// The login galaxy is light on black, so that page is always dark. Forcing it
+// The login galaxy is light on black, so these pages are always dark. Forcing it
 // here leaves the visitor's saved theme alone for the rest of the app.
-const DARK_ONLY = ["/login"];
+const DARK_ONLY = ["/login", "/reset-password"];
 
 export function ThemeProvider({ children }) {
   const pathname = usePathname();

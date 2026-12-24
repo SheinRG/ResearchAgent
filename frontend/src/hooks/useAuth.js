@@ -16,6 +16,16 @@ const isNetworkError = (error) =>
   error.message?.includes("Failed") ||
   error.message?.includes("NetworkError");
 
+// Validation errors arrive as a list of objects rather than a sentence; shown
+// as-is they would read "[object Object]".
+const errorText = (data, fallback) => {
+  const detail = data?.detail;
+  if (Array.isArray(detail)) {
+    return detail[0]?.msg?.replace(/^Value error, /, "") || fallback;
+  }
+  return detail || fallback;
+};
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
@@ -64,7 +74,7 @@ export function AuthProvider({ children }) {
       const data = await res.json();
       
       if (!res.ok) {
-        throw new Error(data.detail || "Login failed");
+        throw new Error(errorText(data, "Login failed"));
       }
       
       saveAuth(data.token, data.user);
@@ -98,7 +108,7 @@ export function AuthProvider({ children }) {
       const data = await res.json();
       
       if (!res.ok) {
-        throw new Error(data.detail || "Registration failed");
+        throw new Error(errorText(data, "Registration failed"));
       }
       
       saveAuth(data.token, data.user);
@@ -132,7 +142,7 @@ export function AuthProvider({ children }) {
       const data = await res.json();
       
       if (!res.ok) {
-        throw new Error(data.detail || "Google login failed");
+        throw new Error(errorText(data, "Google login failed"));
       }
       
       saveAuth(data.token, data.user);
@@ -142,6 +152,62 @@ export function AuthProvider({ children }) {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // Shared by the password calls below, none of which has an offline mock.
+  const postAuth = async (path, body, headers = {}) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return {
+          success: false,
+          status: res.status,
+          error: errorText(data, "Something went wrong. Please try again."),
+        };
+      }
+      return { success: true, data };
+    } catch {
+      return { success: false, error: "Can't reach the server. Please try again shortly." };
+    }
+  };
+
+  const requestPasswordReset = (email) => postAuth("forgot-password", { email });
+
+  const resetPassword = async (resetToken, password) => {
+    const result = await postAuth("reset-password", { token: resetToken, password });
+    if (result.success) saveAuth(result.data.token, result.data.user);
+    return result;
+  };
+
+  /** Set or change the password while signed in (Google accounts start without one). */
+  const changePassword = async (currentPassword, newPassword) => {
+    const send = (accessToken) =>
+      postAuth(
+        "password",
+        { current_password: currentPassword, new_password: newPassword },
+        { Authorization: `Bearer ${accessToken}` }
+      );
+    let result = await send(token);
+    if (result.status === 401) {
+      const fresh = await refreshSession();
+      if (fresh) result = await send(fresh);
+    }
+    if (result.success) {
+      // Every older session was just ended, so keep the new one. Not saveAuth:
+      // this isn't a fresh login and shouldn't replay the welcome.
+      const { token: newToken, user: newUser } = result.data;
+      setToken(newToken);
+      setUser(newUser);
+      localStorage.setItem("auth_token", newToken);
+      localStorage.setItem("auth_user", JSON.stringify(newUser));
+    }
+    return result;
   };
 
   const logout = useCallback(async () => {
@@ -269,6 +335,9 @@ export function AuthProvider({ children }) {
     login,
     register,
     loginWithGoogle,
+    requestPasswordReset,
+    resetPassword,
+    changePassword,
     logout,
     refreshSession,
     updateProfile,

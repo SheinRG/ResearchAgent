@@ -158,6 +158,18 @@ class Settings(BaseSettings):
     auth_token_expiry_hours: int = 1   # short-lived; refresh tokens handle silent re-issue
     refresh_token_expiry_days: int = 30
 
+    # --- Password reset email (optional) ---
+    # Needs both brevo_api_key and email_from (a sender verified in Brevo).
+    # Without them, reset-by-email is off: /forgot-password answers 503, except
+    # in development, where the link is written to the server log instead.
+    brevo_api_key: str = ""
+    email_from: str = ""
+    email_from_name: str = "goon.ai"
+    # Where reset links point. Blank = the first CORS origin. Never taken from
+    # the request: a forged Origin would email a victim's token to an attacker.
+    frontend_url: str = ""
+    password_reset_expiry_minutes: int = 30
+
     # --- Agent Settings ---
     max_iterations: int = 1
     max_sub_queries: int = 4

@@ -30,6 +30,7 @@ import {
   TrashIcon,
   UserIcon,
 } from "@/components/Icons";
+import PasswordSettings from "@/components/PasswordSettings";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -159,7 +160,7 @@ export default function AppLayout({ children }) {
       return next;
     });
 
-  const isLoginPage = pathname === "/login";
+  const isLoginPage = pathname === "/login" || pathname === "/reset-password";
   const showSidebar = isAuthenticated && !isLoginPage;
 
   // The conversation screen has a beam of light behind the whole window,
@@ -499,11 +500,11 @@ export default function AppLayout({ children }) {
                   <button className="menu-item" onClick={openSettings}>
                     <UserIcon width={16} height={16} />
                     <span className="menu-item-grow">
-                      Personalization
+                      Settings
                       <span className="menu-item-sub">
                         {user?.preferred_name
                           ? `Called "${user.preferred_name}"`
-                          : "Set what goon calls you"}
+                          : "Your name and password"}
                       </span>
                     </span>
                     <ChevronRightIcon
@@ -672,7 +673,7 @@ export default function AppLayout({ children }) {
         <div className="modal-backdrop" onClick={() => setSettingsOpen(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <span className="modal-title">Personalization</span>
+              <span className="modal-title">Settings</span>
               <button
                 className="msg-action-btn"
                 onClick={() => setSettingsOpen(false)}
@@ -718,6 +719,7 @@ export default function AppLayout({ children }) {
                 </button>
               </div>
             </div>
+            <PasswordSettings />
           </div>
         </div>
       )}

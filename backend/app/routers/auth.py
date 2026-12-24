@@ -3,13 +3,14 @@ Auth router — register, login, Google OAuth, /me endpoint.
 Also exports get_current_user and check_rate_limit for use by other routers.
 """
 
+import hashlib
 import time
 import uuid
 import logging
 from dataclasses import dataclass
 
-from fastapi import APIRouter, HTTPException, Depends, Request, Response
-from sqlalchemy import select
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, Request, Response
+from sqlalchemy import func, select
 
 from app.config import get_settings
 from app.models.schemas import (
@@ -17,6 +18,9 @@ from app.models.schemas import (
     LoginRequest,
     GoogleAuthRequest,
     AuthResponse,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
+    ChangePasswordRequest,
     ProfileUpdateRequest,
 )
 from app.models.database import User, get_session_factory
@@ -30,9 +34,13 @@ from app.services.auth import (
     store_refresh_token,
     validate_and_rotate_refresh_token,
     revoke_refresh_token,
+    create_password_reset,
+    consume_password_reset,
+    set_password,
 )
 from app.services.anonymous import client_ip, new_anon_id, read_anon_id
 from app.services.cache import get_redis
+from app.services.email import email_enabled, send_password_reset
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +74,40 @@ def _clear_refresh_cookie(response: Response) -> None:
         secure=secure,
         samesite="none" if secure else "lax",
     )
+
+
+def _user_payload(user: User) -> dict:
+    return {
+        "id": user.id,
+        "email": user.email,
+        "name": user.name,
+        "preferred_name": user.preferred_name or "",
+        "has_password": bool(user.password_hash),
+    }
+
+
+async def _start_session(user: User, response: Response) -> str:
+    """Issue a refresh cookie and return a new access token."""
+    refresh_tok = create_refresh_token()
+    await store_refresh_token(user.id, refresh_tok, _refresh_expiry())
+    _set_refresh_cookie(response, refresh_tok)
+    return create_token(user.id, user.email, user.name)
+
+
+async def _find_user_by_email(db, email: str) -> User | None:
+    """
+    Look an account up by email, ignoring capitals: phone keyboards capitalise
+    the first letter, and that must not read as a different person. Accounts
+    created before this may differ only by case, so an exact match wins.
+    """
+    email = email.strip()
+    result = await db.execute(
+        select(User)
+        .where(func.lower(User.email) == email.lower())
+        .order_by((User.email == email).desc(), User.created_at)
+        .limit(1)
+    )
+    return result.scalars().first()
 
 
 async def get_current_user(request: Request) -> dict:
@@ -247,42 +289,44 @@ async def register(request: RegisterRequest, response: Response, http_request: R
 
     factory = get_session_factory()
     async with factory() as db:
-        result = await db.execute(select(User).where(User.email == request.email))
-        existing = result.scalar_one_or_none()
-        if existing:
-            raise HTTPException(status_code=409, detail="Registration failed. Please try again or log in.")
+        email = request.email.strip().lower()
+        if await _find_user_by_email(db, email):
+            raise HTTPException(
+                status_code=409,
+                detail="Couldn't create that account. If you already have one, log in or reset your password.",
+            )
         user = User(
             id=str(uuid.uuid4()),
-            email=request.email,
-            name=request.name or request.email.split("@")[0],
+            email=email,
+            name=request.name or email.split("@")[0],
             password_hash=hash_password(request.password),
         )
         db.add(user)
         await db.commit()
-        token = create_token(user.id, user.email, user.name)
-        refresh_tok = create_refresh_token()
-        await store_refresh_token(user.id, refresh_tok, _refresh_expiry())
-        _set_refresh_cookie(response, refresh_tok)
+        token = await _start_session(user, response)
         logger.info("New user registered: %s", user.email)
-        return AuthResponse(token=token, user={"id": user.id, "email": user.email, "name": user.name, "preferred_name": user.preferred_name or ""})
+        return AuthResponse(token=token, user=_user_payload(user))
 
 
 @router.post("/login")
 async def login(request: LoginRequest, response: Response):
     factory = get_session_factory()
     async with factory() as db:
-        result = await db.execute(select(User).where(User.email == request.email))
-        user = result.scalar_one_or_none()
-        if not user or not user.password_hash:
-            raise HTTPException(status_code=401, detail="Invalid credentials")
-        if not verify_password(request.password, user.password_hash):
-            raise HTTPException(status_code=401, detail="Invalid credentials")
-        token = create_token(user.id, user.email, user.name)
-        refresh_tok = create_refresh_token()
-        await store_refresh_token(user.id, refresh_tok, _refresh_expiry())
-        _set_refresh_cookie(response, refresh_tok)
+        user = await _find_user_by_email(db, request.email)
+        if (
+            not user
+            or not user.password_hash
+            or not verify_password(request.password, user.password_hash)
+        ):
+            # One message for all three cases, so it cannot be used to find out
+            # which addresses exist or which of them joined with Google.
+            raise HTTPException(
+                status_code=401,
+                detail="Wrong email or password. If you joined with Google, use the Google button or reset your password to set one.",
+            )
+        token = await _start_session(user, response)
         logger.info("User logged in: %s", user.email)
-        return AuthResponse(token=token, user={"id": user.id, "email": user.email, "name": user.name, "preferred_name": user.preferred_name or ""})
+        return AuthResponse(token=token, user=_user_payload(user))
 
 
 @router.post("/google")
@@ -316,31 +360,133 @@ async def google_auth(request: GoogleAuthRequest, response: Response):
             )
             db.add(user)
             await db.commit()
-        token = create_token(user.id, user.email, user.name)
-        refresh_tok = create_refresh_token()
-        await store_refresh_token(user.id, refresh_tok, _refresh_expiry())
-        _set_refresh_cookie(response, refresh_tok)
+        token = await _start_session(user, response)
         logger.info("Google auth: %s", user.email)
-        return AuthResponse(token=token, user={"id": user.id, "email": user.email, "name": user.name, "preferred_name": user.preferred_name or ""})
+        return AuthResponse(token=token, user=_user_payload(user))
+
+
+_RESET_REQUESTS_PER_IP = 10
+_RESET_REQUESTS_PER_EMAIL = 3
+_PASSWORD_CHANGES_PER_USER = 10
+
+
+async def _limit_hourly(key: str, limit: int) -> None:
+    if await _hit_window(key, _RATE_WINDOW_SECONDS) > limit:
+        raise HTTPException(
+            status_code=429, detail="Too many attempts. Please try again in an hour."
+        )
+
+
+async def _deliver_reset_link(email: str) -> None:
+    """Runs after the response, so timing cannot reveal whether the account exists."""
+    settings = get_settings()
+    try:
+        async with get_session_factory()() as db:
+            user = await _find_user_by_email(db, email)
+        if user is None:
+            return
+        token = await create_password_reset(user.id)
+        base = (settings.frontend_url or settings.cors_origins[0]).rstrip("/")
+        # In the fragment, which browsers never send to a server, so the token
+        # stays out of access logs and Referer headers.
+        link = f"{base}/reset-password#token={token}"
+        if email_enabled():
+            await send_password_reset(user.email, link, settings.password_reset_expiry_minutes)
+        elif settings.environment == "development":
+            logger.info("[dev] Password reset link: %s", link)
+    except Exception as e:
+        logger.error("Could not issue a password reset: %s", e)
+
+
+@router.post("/forgot-password")
+async def forgot_password(
+    request: ForgotPasswordRequest,
+    http_request: Request,
+    background: BackgroundTasks,
+):
+    """Email a reset link. The answer is the same whether or not the account exists."""
+    settings = get_settings()
+    has_address = bool(settings.frontend_url or settings.cors_origins)
+    if not has_address or not (email_enabled() or settings.environment == "development"):
+        raise HTTPException(
+            status_code=503,
+            detail="Reset emails aren't available yet. If you joined with Google, sign in with Google and set a password in Settings.",
+        )
+    await _limit_hourly(f"reset:ip:{client_ip(http_request)}", _RESET_REQUESTS_PER_IP)
+    email = request.email.strip().lower()
+    digest = hashlib.sha256(email.encode()).hexdigest()
+    await _limit_hourly(f"reset:email:{digest}", _RESET_REQUESTS_PER_EMAIL)
+    background.add_task(_deliver_reset_link, request.email)
+    return {"message": "If that email has an account, a reset link is on its way."}
+
+
+@router.post("/reset-password")
+async def reset_password(request: ResetPasswordRequest, response: Response):
+    """Spend a reset link, set the new password and sign the user in."""
+    async with get_session_factory()() as db:
+        user_id = await consume_password_reset(db, request.token)
+        user = await db.get(User, user_id) if user_id else None
+        if user is None:
+            await db.commit()  # drop the row if the link had expired
+            raise HTTPException(
+                status_code=400,
+                detail="This reset link has expired or was already used. Please request a new one.",
+            )
+        await set_password(db, user, request.password)
+        await db.commit()
+    token = await _start_session(user, response)
+    logger.info("Password reset for user: %s", user.id)
+    return AuthResponse(token=token, user=_user_payload(user))
+
+
+@router.post("/password")
+async def change_password(
+    request: ChangePasswordRequest,
+    response: Response,
+    principal: dict = Depends(get_current_user),
+):
+    """
+    Set or change the signed-in user's password. Accounts created through Google
+    have none, so this is also how they gain email/password sign-in.
+    """
+    user_id = principal.get("sub", "")
+    await _limit_hourly(f"password:{user_id}", _PASSWORD_CHANGES_PER_USER)
+    async with get_session_factory()() as db:
+        user = await db.get(User, user_id)
+        if user is None:
+            raise HTTPException(status_code=404, detail="User not found")
+        if user.password_hash and not verify_password(
+            request.current_password, user.password_hash
+        ):
+            # 400, not 401: the client treats 401 as an expired session.
+            raise HTTPException(status_code=400, detail="Your current password is wrong.")
+        await set_password(db, user, request.new_password)
+        await db.commit()
+    token = await _start_session(user, response)
+    logger.info("Password changed for user: %s", user.id)
+    return AuthResponse(token=token, user=_user_payload(user))
 
 
 @router.get("/me")
 async def get_me(user: dict = Depends(get_current_user)):
     user_id = user.get("sub", "")
-    preferred_name = ""
+    extra = {"preferred_name": ""}
     try:
         factory = get_session_factory()
         async with factory() as db:
             db_user = await db.get(User, user_id)
             if db_user:
-                preferred_name = db_user.preferred_name or ""
+                extra = {
+                    "preferred_name": db_user.preferred_name or "",
+                    "has_password": bool(db_user.password_hash),
+                }
     except Exception as e:
         logger.warning("Failed to load preferred_name for %s: %s", user_id, e)
     return {
         "id": user_id,
         "email": user.get("email"),
         "name": user.get("name"),
-        "preferred_name": preferred_name,
+        **extra,
     }
 
 
@@ -390,7 +536,7 @@ async def refresh_tokens(request: Request, response: Response):
     _set_refresh_cookie(response, new_tok)
     token = create_token(user.id, user.email, user.name)
     logger.info("Token refreshed for user: %s", user.email)
-    return AuthResponse(token=token, user={"id": user.id, "email": user.email, "name": user.name, "preferred_name": user.preferred_name or ""})
+    return AuthResponse(token=token, user=_user_payload(user))
 
 
 @router.post("/logout")

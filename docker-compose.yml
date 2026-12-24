@@ -52,6 +52,10 @@ services:
       - USE_TAVILY_SEARCH=${USE_TAVILY_SEARCH:-true}
       - AUTH_SECRET=${AUTH_SECRET:-change-me-in-production}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      # Optional: blank = reset links go to this container's log instead.
+      - BREVO_API_KEY=${BREVO_API_KEY:-}
+      - EMAIL_FROM=${EMAIL_FROM:-}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
       - REDIS_URL=redis://redis:6379/0
       - DATABASE_URL=postgresql+asyncpg://agent:agent@postgres:5432/research_agent
       - RATE_LIMIT_PER_HOUR=${RATE_LIMIT_PER_HOUR:-30}

@@ -144,6 +144,68 @@ async def revoke_refresh_token(token: str) -> None:
             await db.commit()
 
 
+async def create_password_reset(user_id: str) -> str:
+    """Issue a reset token, replacing any earlier one so only the newest works."""
+    from sqlalchemy import delete
+
+    from app.models.database import PasswordResetToken, get_session_factory
+
+    token = secrets.token_urlsafe(32)
+    minutes = get_settings().password_reset_expiry_minutes
+    factory = get_session_factory()
+    async with factory() as db:
+        await db.execute(
+            delete(PasswordResetToken).where(PasswordResetToken.user_id == user_id)
+        )
+        db.add(
+            PasswordResetToken(
+                token_hash=_hash_refresh_token(token),
+                user_id=user_id,
+                expires_at=_utcnow() + timedelta(minutes=minutes),
+            )
+        )
+        await db.commit()
+    return token
+
+
+async def consume_password_reset(db, token: str) -> Optional[str]:
+    """
+    Spend a reset token inside the caller's transaction. Returns its user id, or
+    None if it is unknown, used or expired. DELETE ... RETURNING makes it single
+    use even when two requests race.
+    """
+    from sqlalchemy import delete
+
+    from app.models.database import PasswordResetToken
+
+    result = await db.execute(
+        delete(PasswordResetToken)
+        .where(PasswordResetToken.token_hash == _hash_refresh_token(token))
+        .returning(PasswordResetToken.user_id, PasswordResetToken.expires_at)
+    )
+    row = result.first()
+    if row is None or row.expires_at <= _utcnow():
+        return None
+    return row.user_id
+
+
+async def set_password(db, user, password: str) -> None:
+    """
+    Set a password inside the caller's transaction, ending every session and
+    outstanding reset link. Someone resetting because their account was taken
+    needs the intruder signed out, not just the password changed.
+    """
+    from sqlalchemy import delete
+
+    from app.models.database import PasswordResetToken, RefreshToken
+
+    user.password_hash = hash_password(password)
+    await db.execute(delete(RefreshToken).where(RefreshToken.user_id == user.id))
+    await db.execute(
+        delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id)
+    )
+
+
 async def verify_google_token(credential: str) -> Optional[dict]:
     """
     Verify a Google OAuth ID token and return user info.
