@@ -647,6 +647,80 @@ body::before {
    RESEARCH THREAD
    ============================================================ */
 
+/* --- Aurora: one beam of light crossing behind the conversation screen ---
+   Rendered by AppLayout so it passes behind the sidebar and the chat alike.
+   Only transform and opacity animate, which keeps it off the main thread while
+   an answer streams. */
+.has-aurora {
+    --aurora-core: rgba(176, 255, 236, 0.10);
+    --aurora-a: rgba(20, 232, 150, 0.19);
+    --aurora-b: rgba(0, 204, 204, 0.20);
+    --aurora-c: rgba(70, 100, 255, 0.17);
+    isolation: isolate; /* keeps the beam's z-index: -1 above the page colour */
+}
+
+[data-theme="light"] .has-aurora {
+    --aurora-core: rgba(0, 190, 200, 0.10);
+    --aurora-a: rgba(0, 196, 132, 0.22);
+    --aurora-b: rgba(0, 176, 200, 0.23);
+    --aurora-c: rgba(72, 108, 255, 0.17);
+}
+
+.aurora {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.aurora-beam {
+    position: absolute;
+    inset: 0;
+    animation: auroraCross 18s linear -5s infinite;
+}
+
+.aurora-beam::before {
+    content: '';
+    position: absolute;
+    top: -30%;
+    left: 30%;
+    width: 40%;
+    height: 160%;
+    transform: rotate(24deg);
+    /* A fine bright core inside a wider falloff, so it reads as one shaft of
+       light: sharp emerald leading edge, long indigo tail. */
+    background:
+        linear-gradient(90deg, transparent 44%, var(--aurora-core) 56%, transparent 66%),
+        linear-gradient(90deg,
+            transparent,
+            color-mix(in srgb, var(--aurora-c) 40%, transparent) 18%,
+            var(--aurora-c) 34%,
+            var(--aurora-b) 53%,
+            var(--aurora-a) 67%,
+            color-mix(in srgb, var(--aurora-a) 30%, transparent) 82%,
+            transparent);
+    -webkit-mask-image: linear-gradient(transparent 6%, #000 30%, #000 56%, transparent 94%);
+    mask-image: linear-gradient(transparent 6%, #000 30%, #000 56%, transparent 94%);
+}
+
+@keyframes auroraCross {
+    0% { transform: translateX(-84%); opacity: 0; }
+    7%, 93% { opacity: 1; }
+    100% { transform: translateX(84%); opacity: 0; }
+}
+
+/* The sidebar is a drawer over the page on small screens, so it stays solid there. */
+@media (min-width: 769px) {
+    .has-aurora .sidebar-container {
+        background: color-mix(in srgb, var(--bg-sidebar) 38%, transparent);
+    }
+
+    .has-aurora .sidebar-new-btn {
+        background: color-mix(in srgb, var(--bg-card) 45%, transparent);
+    }
+}
+
 .research-page {
     padding-top: var(--space-md);
     padding-bottom: var(--space-3xl);
@@ -671,8 +745,19 @@ body::before {
     gap: var(--space-md);
     padding: var(--space-md) 0 13px;
     margin-bottom: 14px;
+}
+
+/* An opaque strip that hides text scrolling beneath the title. It carries its
+   own copy of the aurora, aligned with the one behind the page, so no edge
+   shows; the mask lets text fade out instead of being cut. */
+.session-header-backdrop {
+    position: absolute;
+    z-index: -1;
+    inset: -16px -12px -22px;
+    pointer-events: none;
     background: var(--bg-primary);
-    border-bottom: 1px solid var(--border-subtle);
+    -webkit-mask-image: linear-gradient(#000 66%, transparent);
+    mask-image: linear-gradient(#000 66%, transparent);
 }
 
 .session-title {
@@ -892,7 +977,7 @@ body::before {
 .chat-question {
     max-width: 80%;
     padding: 12px 16px;
-    background: var(--bg-secondary);
+    background: color-mix(in srgb, var(--bg-secondary) 72%, transparent);
     border: 1px solid var(--border-subtle);
     border-radius: 15px 15px 4px 15px;
     color: var(--text-primary);
@@ -1947,33 +2032,6 @@ a.trace-title:hover {
 }
 
 /* ============================================================
-   THEME TOGGLE
-   ============================================================ */
-
-.theme-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 9px 13px;
-    border-radius: var(--radius-md);
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-default);
-    color: var(--text-primary);
-    cursor: pointer;
-    transition: border-color var(--transition-fast), transform var(--transition-fast);
-}
-
-.theme-toggle:hover {
-    border-color: var(--text-tertiary);
-    transform: translateY(-1px);
-}
-
-.theme-toggle-label {
-    font-size: 0.78rem;
-    font-weight: 500;
-}
-
-/* ============================================================
    ERROR STATE
    ============================================================ */
 
@@ -2057,13 +2115,18 @@ a.trace-title:hover {
     padding: 24px;
 }
 
-.login-theme-toggle {
+/* Cursor-reactive galaxy behind the form (components/GalaxyField.js). */
+.galaxy-field {
     position: absolute;
-    top: 22px;
-    right: 22px;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
 }
 
 .login-card {
+    position: relative;
+    z-index: var(--z-base);
     width: 100%;
     max-width: 380px;
     animation: fadeUp 0.55s ease both;
@@ -2073,7 +2136,7 @@ a.trace-title:hover {
     font-family: var(--font-display);
     font-size: 1.3rem;
     color: var(--text-primary);
-    margin-bottom: 48px;
+    margin-bottom: 28px;
     letter-spacing: -0.01em;
 }
 
@@ -2084,23 +2147,50 @@ a.trace-title:hover {
 .login-title {
     font-family: var(--font-display);
     font-weight: 400;
-    font-size: 2.375rem;
-    line-height: 1.12;
-    letter-spacing: -0.015em;
-    color: var(--text-primary);
-    margin-bottom: 10px;
+    font-size: clamp(3rem, 14vw, 3.9rem);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    margin-bottom: 18px;
+}
+
+/* Text lights up around the point the stars orbit;
+   GalaxyField.js keeps --glow-x / --glow-y up to date. */
+.login-glow-text {
+    --glow-base: var(--text-primary);
+    --glow-near: #e07a50;
+    --glow-mid: #e0b04f;
+    --glow-far: var(--accent);
+    color: transparent;
+    background: radial-gradient(circle 250px at var(--glow-x, -999px) var(--glow-y, -999px),
+            var(--glow-near), var(--glow-mid) 35%, var(--glow-far) 68%, var(--glow-base)) var(--glow-base);
+    -webkit-background-clip: text;
+    background-clip: text;
+}
+
+.login-title .login-glow-text {
+    display: block;
+    width: fit-content;
+    /* Room for descenders and the italic overhang, which the clip would cut. */
+    padding: 0 0.08em 0.14em 0;
+    margin-bottom: -0.14em;
 }
 
 .login-title-em {
+    --glow-base: var(--text-secondary);
     font-style: italic;
-    color: var(--text-secondary);
 }
 
 .login-subtitle {
     font-size: 0.9rem;
     line-height: 1.55;
-    color: var(--text-secondary);
-    margin-bottom: 30px;
+    margin-bottom: 22px;
+}
+
+.login-subtitle.login-glow-text {
+    --glow-base: var(--text-secondary);
+    --glow-near: var(--text-primary);
+    --glow-mid: var(--text-primary);
+    --glow-far: var(--text-primary);
 }
 
 .login-form {
@@ -2189,6 +2279,8 @@ a.trace-title:hover {
 .login-google-wrapper {
     display: flex;
     justify-content: center;
+    /* Matches Google's iframe, which otherwise gets an opaque white backing. */
+    color-scheme: light;
 }
 
 .login-google-fallback {
@@ -2636,8 +2728,8 @@ a.trace-title:hover {
     align-items: center;
     padding: var(--space-sm) var(--space-md);
     background: var(--bg-glass-heavy);
+    /* No -webkit- twin: the build drops the standard one when both are written. */
     backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border-bottom: 1px solid var(--border-subtle);
     position: fixed;
     top: 0;

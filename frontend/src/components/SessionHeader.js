@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Aurora from "@/components/Aurora";
 import useToast from "@/stores/toastStore";
 import useResearchStore from "@/stores/researchStore";
 import { useAuth } from "@/hooks/useAuth";
@@ -152,6 +153,9 @@ export default function SessionHeader({
 
   return (
     <div className="session-header">
+      <div className="session-header-backdrop">
+        <Aurora />
+      </div>
       {renaming ? (
         <input
           className="session-rename-input"
