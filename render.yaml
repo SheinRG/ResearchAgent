@@ -31,6 +31,13 @@ services:
         generateValue: true        # Render generates a strong secret
       - key: GOOGLE_CLIENT_ID
         sync: false                # optional; leave blank to disable Google login
+      # Password reset emails. Leave blank to turn them off; see DEPLOYMENT.md.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false                # a sender address verified in Brevo
+      - key: FRONTEND_URL
+        sync: false                # your Vercel URL; reset links point here
       - key: GROQ_MODEL
         value: openai/gpt-oss-20b
       - key: GROQ_SYNTH_MODEL

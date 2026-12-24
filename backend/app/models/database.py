@@ -110,6 +110,16 @@ class RefreshToken(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
 
+class PasswordResetToken(Base):
+    """A single-use password reset link (stored as a SHA-256 hash, never
+    plaintext). Deleted when used, so a link cannot be replayed."""
+    __tablename__ = "password_reset_tokens"
+
+    token_hash = Column(String, primary_key=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+
+
 class UploadedFile(Base):
     """Raw bytes of an uploaded file, kept so the document viewer can re-render
     it on restored sessions (the browser's in-memory File is gone after reload)."""

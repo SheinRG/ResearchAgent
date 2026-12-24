@@ -2228,6 +2228,68 @@ a.trace-title:hover {
     border-color: var(--accent-line);
 }
 
+/* Password box with a show/hide button */
+.password-field {
+    position: relative;
+}
+
+.password-field input {
+    padding-right: 46px;
+}
+
+/* Edge draws its own reveal button, which would sit on top of ours. */
+.password-field input::-ms-reveal {
+    display: none;
+}
+
+.password-toggle {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 44px;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 11px;
+    background: none;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    transition: color var(--transition-fast);
+}
+
+.password-toggle:hover {
+    color: var(--text-primary);
+}
+
+.login-hint {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+}
+
+.login-forgot {
+    align-self: flex-end;
+    padding: 2px 0;
+    border: none;
+    background: none;
+    color: var(--text-secondary);
+    font-family: var(--font-family);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.login-forgot:hover {
+    color: var(--text-primary);
+}
+
+.login-notice {
+    padding: 10px 12px;
+    border: 1px solid var(--accent-line);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    text-align: center;
+}
+
 .login-button {
     margin-top: 4px;
     width: 100%;
@@ -2345,7 +2407,8 @@ a.trace-title:hover {
     color: var(--text-secondary);
 }
 
-.login-toggle button {
+.login-toggle button,
+.login-toggle a {
     background: none;
     border: none;
     color: var(--accent);
@@ -2356,7 +2419,8 @@ a.trace-title:hover {
     font-family: var(--font-family);
 }
 
-.login-toggle button:hover {
+.login-toggle button:hover,
+.login-toggle a:hover {
     color: var(--accent-hover);
 }
 
@@ -3128,6 +3192,30 @@ a.trace-title:hover {
 
 .modal-input:focus {
     border-color: var(--accent);
+}
+
+.settings-section {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.settings-section .settings-label,
+.settings-section .settings-hint {
+    margin: 0;
+}
+
+.settings-section .btn-accent {
+    align-self: flex-end;
+}
+
+.settings-error {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--error);
 }
 
 .settings-hint {

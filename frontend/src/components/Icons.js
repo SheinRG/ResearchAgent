@@ -320,6 +320,21 @@ export const SwatchIcon = (props) => (
   </svg>
 );
 
+export const EyeIcon = (props) => (
+  <svg {...base} {...props}>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+export const EyeOffIcon = (props) => (
+  <svg {...base} {...props}>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="3" />
+    <path d="M4 20 20 4" />
+  </svg>
+);
+
 export const CheckIcon = (props) => (
   <svg {...base} {...props}>
     <path d="M20 6 9 17l-5-5" />

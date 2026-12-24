@@ -99,6 +99,20 @@ In [Google Cloud Console](https://console.cloud.google.com) → your OAuth clien
 
 Email/password works without any of this.
 
+### Password reset emails
+
+"Forgot password?" needs an email provider. Until one is set, it answers that
+reset emails aren't available; people who joined with Google can still sign in
+that way and set a password under **Settings**.
+
+1. Create a free [Brevo](https://www.brevo.com) account (300 emails/day) and
+   verify a sender address there.
+2. In Render → `goon-backend` → **Environment**, set `BREVO_API_KEY`,
+   `EMAIL_FROM` (that verified address) and `FRONTEND_URL` (your Vercel URL;
+   reset links point to it).
+
+It uses Brevo's HTTPS API because Render's free web services block SMTP.
+
 ---
 
 ## 6. Tracing on Langfuse (optional)
