@@ -4,10 +4,27 @@ All settings are loaded from environment variables with sensible defaults.
 """
 
 import logging
+from urllib.parse import urlsplit
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 from functools import lru_cache
 
 logger = logging.getLogger(__name__)
+
+# Groq models that no longer exist, mapped to what replaced them. A host's env
+# var outlives the code default, so a deployment pinned to one of these keeps
+# failing every LLM call even after the default has moved on.
+RETIRED_GROQ_MODELS = {
+    "llama-3.1-8b-instant": "openai/gpt-oss-20b",
+    "llama-3.3-70b-versatile": "openai/gpt-oss-120b",
+}
+
+
+def redact_url(url: str) -> str:
+    """Host, port and path of a connection URL, without its credentials."""
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}{parts.path}"
 
 
 class Settings(BaseSettings):
@@ -264,6 +281,18 @@ class Settings(BaseSettings):
     # shipping: nobody reads 40KB in a trace viewer, and it is billed volume.
     langfuse_max_content_chars: int = 2000
 
+    @field_validator("groq_model", "groq_synth_model")
+    @classmethod
+    def _replace_retired_model(cls, value: str) -> str:
+        replacement = RETIRED_GROQ_MODELS.get(value.strip())
+        if replacement is None:
+            return value
+        logger.warning(
+            "Groq has retired %s; using %s instead. Update the environment variable.",
+            value, replacement,
+        )
+        return replacement
+
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",
@@ -279,6 +308,6 @@ def get_settings() -> Settings:
     logger.info(
         "Settings loaded: groq_model=%s redis=%s",
         settings.groq_model,
-        settings.redis_url,
+        redact_url(settings.redis_url),
     )
     return settings

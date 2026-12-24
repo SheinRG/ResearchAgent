@@ -48,8 +48,8 @@ No schema setup is needed; the backend creates its tables on boot.
    - `DATABASE_URL` — the Supabase session-pooler URI from step 1.
    - `AUTH_SECRET` is generated automatically; `REDIS_URL` is wired automatically.
 4. Click **Apply**. First build is slow (installs FlashRank/onnxruntime).
-5. When live, note the URL: `https://goon-backend.onrender.com`. Check
-   `https://goon-backend.onrender.com/api/health` → should return `healthy`.
+5. When live, note the URL: `https://gooon-backend.onrender.com`. Check
+   `https://gooon-backend.onrender.com/api/health` → should return `healthy`.
 
 > **Memory note:** the blueprint uses the lightweight reranker
 > (`ms-marco-TinyBERT-L-2-v2`) so it fits the 512MB *Starter* plan. If you move
@@ -58,7 +58,7 @@ No schema setup is needed; the backend creates its tables on boot.
 > **Keeping the database awake:** Supabase pauses free projects after 7 days
 > with no activity. `.github/workflows/keepalive.yml` pings `/api/health` (which
 > runs a real query) every 3 days to prevent this. Set the repo variable
-> `BACKEND_HEALTH_URL` to `https://goon-backend.onrender.com/api/health` under
+> `BACKEND_HEALTH_URL` to `https://gooon-backend.onrender.com/api/health` under
 > **Settings → Secrets and variables → Actions → Variables**, or the job skips
 > with a warning. If the project does pause, no data is lost — restore it from
 > the Supabase dashboard.
@@ -72,7 +72,7 @@ No schema setup is needed; the backend creates its tables on boot.
    the repo root).
 3. Framework preset: **Next.js** (auto-detected). Leave build/output defaults.
 4. **Environment Variables** (these are inlined at build time):
-   - `NEXT_PUBLIC_API_URL` = `https://goon-backend.onrender.com` (your step‑1 URL,
+   - `NEXT_PUBLIC_API_URL` = `https://gooon-backend.onrender.com` (your step‑1 URL,
      no trailing slash)
    - `NEXT_PUBLIC_GOOGLE_CLIENT_ID` = your Google client ID (optional)
 5. **Deploy.** Note the URL: `https://your-app.vercel.app`.
@@ -182,7 +182,7 @@ answers a slightly different question.
 ## Smoke test
 
 ```bash
-curl https://goon-backend.onrender.com/api/health
+curl https://gooon-backend.onrender.com/api/health
 # {"status":"healthy","llm":"connected","model":"openai/gpt-oss-20b",
 #  "answer_cache":{"hits":0,"misses":0,"hit_rate":0.0},"tracing":"disabled"}
 ```
@@ -204,5 +204,7 @@ and run a research query.
 | Errors mentioning prepared statements / `DuplicatePreparedStatementError` | You used the transaction pooler on port `6543`. Use port `5432` (session mode). |
 | App suddenly 503s with `"database": "disconnected"` after a quiet week | Supabase paused the free project. Restore it in the dashboard and set `BACKEND_HEALTH_URL` so the keepalive workflow runs. |
 | Backend OOM / restart loop on first query | Reranker model too big for the plan — keep `RERANKER_MODEL=ms-marco-TinyBERT-L-2-v2` or bump the plan. |
+| Google button shows but sign-in fails with "Invalid Google credential" | `GOOGLE_CLIENT_ID` on Render differs from `NEXT_PUBLIC_GOOGLE_CLIENT_ID` on Vercel. They must be identical. |
+| `/api/health` says `"redis": "unavailable"` | No Redis instance, or `REDIS_URL` unset. Render → New + → Key Value (same region), then set `REDIS_URL` on the backend to its internal URL. |
 | Google button missing | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` unset (expected if you're not using Google). |
 | First request after idle is slow | Render free/Starter spins down or is cold; the first hit warms it. |

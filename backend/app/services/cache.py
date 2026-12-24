@@ -12,7 +12,7 @@ from typing import Optional, Any
 
 import redis.asyncio as aioredis
 
-from app.config import get_settings
+from app.config import get_settings, redact_url
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ async def get_redis() -> Optional[aioredis.Redis]:
         _redis_client = client
         _redis_backoff = 0.0
         _redis_retry_at = 0.0
-        logger.info("Redis connected at %s", settings.redis_url)
+        logger.info("Redis connected at %s", redact_url(settings.redis_url))
         return _redis_client
     except Exception as e:
         _redis_backoff = (

@@ -6,7 +6,7 @@ name: Keep database awake
 # and the project never pauses.
 #
 # Setup: add a repo variable BACKEND_HEALTH_URL pointing at the deployed health
-# endpoint, e.g. https://goon-backend.onrender.com/api/health
+# endpoint, e.g. https://gooon-backend.onrender.com/api/health
 # (Settings → Secrets and variables → Actions → Variables).
 #
 # Note: GitHub disables scheduled workflows in repos with 60 days of no commits.
