@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
+import Aurora from "@/components/Aurora";
 import Link from "next/link";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -161,6 +162,10 @@ export default function AppLayout({ children }) {
   const isLoginPage = pathname === "/login";
   const showSidebar = isAuthenticated && !isLoginPage;
 
+  // The conversation screen has a beam of light behind the whole window,
+  // sidebar included.
+  const hasAurora = pathname.startsWith("/research");
+
   const handleNewThread = () => {
     router.push("/");
     setIsMobileOpen(false);
@@ -296,13 +301,23 @@ export default function AppLayout({ children }) {
     theme === "system" ? MonitorIcon : resolvedTheme === "dark" ? MoonIcon : SunIcon;
 
   if (!showSidebar) {
-    return <div className="app-main-wrapper">{children}</div>;
+    return (
+      <div className={`app-main-wrapper ${hasAurora ? "has-aurora" : ""}`}>
+        {hasAurora && <Aurora />}
+        {children}
+      </div>
+    );
   }
 
   const userInitial = (user?.name || user?.email || "?").charAt(0).toUpperCase();
 
   return (
-    <div className={`layout-container ${isCollapsed ? "sidebar-collapsed" : ""}`}>
+    <div
+      className={`layout-container ${isCollapsed ? "sidebar-collapsed" : ""} ${
+        hasAurora ? "has-aurora" : ""
+      }`}
+    >
+      {hasAurora && <Aurora />}
       {/* Desktop reopen button — shown only when collapsed */}
       {isCollapsed && (
         <button
