@@ -180,7 +180,9 @@ function ResearchContent() {
   // conditions: (1) there must be no ?session= param, and (2) the query must
   // differ from the last seeded value.
   useEffect(() => {
-    if (!token || !urlQuery || sessionId || urlQuery === seedRef.current) return;
+    // Wait for auth to settle, then run with or without a token: signed-out
+    // visitors have free queries, and the server decides when those run out.
+    if (isLoading || !urlQuery || sessionId || urlQuery === seedRef.current) return;
     seedRef.current       = urlQuery;
     sessionIdRef.current  = null;
     loadedSessionRef.current = null;
@@ -195,7 +197,7 @@ function ResearchContent() {
     activeDocsRef.current = pendingDocs;
     setActiveDocs(pendingDocs);
     startResearch(urlQuery, 1, token, [], null, handleComplete, pendingDocs);
-  }, [urlQuery, sessionId, token, startResearch, addRecentSearch, handleComplete, consumePendingDocuments]);
+  }, [urlQuery, sessionId, token, isLoading, startResearch, addRecentSearch, handleComplete, consumePendingDocuments]);
 
   // ---------------------------------------------------------------------------
   // submitQuery — follow-up within the current thread
@@ -203,7 +205,7 @@ function ResearchContent() {
   const submitQuery = useCallback(
     (q, documents) => {
       const trimmed = (q || "").trim();
-      if (!trimmed || isStreaming || activeQuery || !token) return;
+      if (!trimmed || isStreaming || activeQuery) return;
       const history = turns.map((t) => ({ query: t.query, answer: t.answer }));
       const docs = documents || [];
       addRecentSearch(trimmed);

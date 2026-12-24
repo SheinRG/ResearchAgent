@@ -30,6 +30,7 @@ import {
   TrashIcon,
   UserIcon,
 } from "@/components/Icons";
+import GalaxyField from "@/components/GalaxyField";
 import PasswordSettings from "@/components/PasswordSettings";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -51,7 +52,7 @@ const ACCENT_LABELS = { blue: "Blue", terracotta: "Terracotta", green: "Green" }
 export default function AppLayout({ children }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isAuthenticated, token, logout, updateProfile } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading, token, logout, updateProfile } = useAuth();
   const { sessionsNonce } = useResearchStore();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const { accent, setAccent } = useAccent();
@@ -166,6 +167,17 @@ export default function AppLayout({ children }) {
   // The conversation screen has a beam of light behind the whole window,
   // sidebar included.
   const hasAurora = pathname.startsWith("/research");
+
+  // The home page has the login page's galaxy. It is light on black, so it only
+  // shows in dark mode; ThemeProvider makes that every signed-out visit.
+  const hasGalaxy =
+    pathname === "/" && !authLoading && (!isAuthenticated || resolvedTheme === "dark");
+  const backdropClass = hasAurora ? "has-aurora" : hasGalaxy ? "has-galaxy" : "";
+  const backdrop = hasAurora ? (
+    <Aurora />
+  ) : hasGalaxy ? (
+    <GalaxyField cardSelector=".home-hero-inner" />
+  ) : null;
 
   const handleNewThread = () => {
     router.push("/");
@@ -303,8 +315,8 @@ export default function AppLayout({ children }) {
 
   if (!showSidebar) {
     return (
-      <div className={`app-main-wrapper ${hasAurora ? "has-aurora" : ""}`}>
-        {hasAurora && <Aurora />}
+      <div className={`app-main-wrapper ${backdropClass}`}>
+        {backdrop}
         {children}
       </div>
     );
@@ -314,11 +326,9 @@ export default function AppLayout({ children }) {
 
   return (
     <div
-      className={`layout-container ${isCollapsed ? "sidebar-collapsed" : ""} ${
-        hasAurora ? "has-aurora" : ""
-      }`}
+      className={`layout-container ${isCollapsed ? "sidebar-collapsed" : ""} ${backdropClass}`}
     >
-      {hasAurora && <Aurora />}
+      {backdrop}
       {/* Desktop reopen button — shown only when collapsed */}
       {isCollapsed && (
         <button

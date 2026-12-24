@@ -28,16 +28,16 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body>
-        <ThemeProvider>
-          <AccentProvider>
-            <AuthProvider>
+        <AuthProvider>
+          <ThemeProvider>
+            <AccentProvider>
               <AppLayout>
                 <div className="app-container">{children}</div>
               </AppLayout>
               <Toast />
-            </AuthProvider>
-          </AccentProvider>
-        </ThemeProvider>
+            </AccentProvider>
+          </ThemeProvider>
+        </AuthProvider>
       </body>
     </html>
   );

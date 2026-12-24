@@ -710,12 +710,36 @@ body::before {
     100% { transform: translateX(84%); opacity: 0; }
 }
 
+/* --- Home: the login page's galaxy, behind the sidebar and hero alike --- */
+.has-galaxy {
+    isolation: isolate; /* keeps the galaxy's z-index: -1 above the page colour */
+}
+
+.has-galaxy > .galaxy-field {
+    position: fixed;
+    z-index: -1;
+}
+
+.has-galaxy .ask-box {
+    background: color-mix(in srgb, var(--bg-card) 62%, transparent);
+}
+
+.has-galaxy .demo-quota {
+    color: var(--text-secondary);
+}
+
+.has-galaxy .suggestion-chip {
+    background: color-mix(in srgb, var(--bg-primary) 45%, transparent);
+}
+
 /* The sidebar is a drawer over the page on small screens, so it stays solid there. */
 @media (min-width: 769px) {
+    .has-galaxy .sidebar-container,
     .has-aurora .sidebar-container {
         background: color-mix(in srgb, var(--bg-sidebar) 38%, transparent);
     }
 
+    .has-galaxy .sidebar-new-btn,
     .has-aurora .sidebar-new-btn {
         background: color-mix(in srgb, var(--bg-card) 45%, transparent);
     }

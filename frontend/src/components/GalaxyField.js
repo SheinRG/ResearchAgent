@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Living background for the login page: a tilted spiral galaxy, turning slowly
- * behind the form, whose stars fall into orbit around the cursor.
+ * Living background for the login and home pages: a tilted spiral galaxy, turning
+ * slowly behind the content, whose stars fall into orbit around the cursor.
  *
  * Motion is simulated on the CPU (each star is a spring around its place in the
  * galaxy) and drawn as WebGL points. Nothing re-renders in React per frame, and
@@ -16,6 +16,9 @@ import { useEffect, useRef } from "react";
  *   - `busy`: the galaxy spins up while a request is in flight
  *   - `error`: one hard red shockwave
  *   - prefers-reduced-motion: a single still frame
+ *
+ * The galaxy is dimmed behind the element matching `cardSelector`, so the text
+ * there stays readable.
  *
  * Elements marked `data-glow` receive --glow-x / --glow-y, so their CSS gradient
  * can light up around the same point.
@@ -190,7 +193,7 @@ function createRenderer(canvas) {
   };
 }
 
-export default function GalaxyField({ busy = false, error = "" }) {
+export default function GalaxyField({ busy = false, error = "", cardSelector = ".login-card" }) {
   const canvasRef = useRef(null);
   const busyRef = useRef(busy);
   const waveRef = useRef(null);
@@ -218,6 +221,8 @@ export default function GalaxyField({ busy = false, error = "" }) {
     let dpr = 1;
     let stars = null;
     let card = { x: 0, y: 0, rx: 1, ry: 1 };
+    let cardElement = null;
+    let sizeObserver = null;
     let texts = [];
     let waves = [];
     let rotation = 0.6;
@@ -229,7 +234,12 @@ export default function GalaxyField({ busy = false, error = "" }) {
 
     const measure = () => {
       const origin = canvas.getBoundingClientRect();
-      const rect = document.querySelector(".login-card")?.getBoundingClientRect();
+      if (!cardElement?.isConnected) {
+        // It can arrive after this canvas when navigating between pages.
+        cardElement = document.querySelector(cardSelector);
+        if (cardElement) sizeObserver?.observe(cardElement); // it grows, e.g. on errors
+      }
+      const rect = cardElement?.getBoundingClientRect();
       if (rect) {
         card = {
           x: rect.left - origin.left + rect.width / 2,
@@ -271,7 +281,7 @@ export default function GalaxyField({ busy = false, error = "" }) {
 
     const step = (now, dt) => {
       // Measuring forces layout, so only do it while the form may be moving.
-      if (now < measureUntil) measure();
+      if (now < measureUntil || !cardElement) measure();
 
       const t = now / 1000;
       const idle = now - pointer.movedAt > IDLE_AFTER;
@@ -439,15 +449,13 @@ export default function GalaxyField({ busy = false, error = "" }) {
       start();
     };
 
+    sizeObserver = new ResizeObserver(resize);
     resize();
     focus.x = width / 2;
     focus.y = height * 0.2;
     waveRef.current = addWave;
 
-    const sizeObserver = new ResizeObserver(resize);
     sizeObserver.observe(canvas);
-    const cardElement = document.querySelector(".login-card");
-    if (cardElement) sizeObserver.observe(cardElement); // grows on sign-up / errors
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("pointerdown", onDown, { passive: true });
     document.addEventListener("input", onInput);
@@ -471,7 +479,7 @@ export default function GalaxyField({ busy = false, error = "" }) {
       canvas.removeEventListener("webglcontextrestored", onContextRestored);
       renderer.dispose();
     };
-  }, []);
+  }, [cardSelector]);
 
   return <canvas ref={canvasRef} className="galaxy-field" aria-hidden="true" />;
 }
