@@ -3,9 +3,7 @@ Unit tests for authentication service functions.
 No database or HTTP calls — all functions under test are pure/stateless.
 """
 
-import time
 import pytest
-from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
 import jwt

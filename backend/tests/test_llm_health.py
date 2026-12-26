@@ -17,7 +17,6 @@ So: reachability alone is not health, and a missing model must not be
 survivable by the health check even though it is survivable by the service.
 """
 
-import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
