@@ -15,7 +15,9 @@ holding. Three properties matter, and all three are silent when broken:
   window costs one pair rather than an hour.
 """
 
+import io
 import json
+import sys
 
 import pytest
 
@@ -140,6 +142,67 @@ def test_pending_is_shuffled_but_reproducible():
     assert first == second, "a resumed session must continue the same order"
     assert first != original, "adjacent pairs for one sentence must not stay adjacent"
     assert sorted(first) == sorted(original), "shuffling must not drop or add pairs"
+
+
+def test_resuming_keeps_the_original_order_for_the_rest():
+    """
+    Shuffle before filtering: after labelling the first k, the remainder must be
+    exactly the tail of the original order, not a fresh permutation of it.
+    """
+    candidates = _candidates(12)
+    original = [c["pair_id"] for c in lab.pending(candidates, {}, seed=0)]
+    k = 5
+    labelled = {pid: {"label": lab.SUPPORTED} for pid in original[:k]}
+
+    resumed = [c["pair_id"] for c in lab.pending(candidates, labelled, seed=0)]
+
+    assert resumed == original[k:]
+
+
+def test_gold_slice_is_the_first_n_regardless_of_labels():
+    candidates = _candidates(12)
+    expected = [c["pair_id"] for c in lab.pending(candidates, {}, seed=0)][:4]
+
+    assert [c["pair_id"] for c in lab.gold_slice(candidates, seed=0, limit=4)] == expected
+    assert [c["pair_id"] for c in lab.gold_slice(candidates, seed=0, limit=0)] == [
+        c["pair_id"] for c in lab.pending(candidates, {}, seed=0)
+    ]
+
+
+# --- resumable slice through main() ----------------------------------------
+
+def _run_main(monkeypatch, argv: list[str], stdin_text: str) -> None:
+    monkeypatch.setattr(sys, "argv", ["label", *argv])
+    monkeypatch.setattr(sys, "stdin", io.StringIO(stdin_text))
+    assert lab.main() == 0
+
+
+def test_resumed_limited_session_labels_the_same_slice(tmp_path, monkeypatch, capsys):
+    """
+    Quitting part-way and rerunning with the same --limit must continue the same
+    slice, and a finished slice must record nothing more.
+    """
+    candidates = _candidates(30)
+    pairs = tmp_path / "pairs.jsonl"
+    pairs.write_text(
+        "".join(json.dumps(c) + "\n" for c in candidates), encoding="utf-8"
+    )
+    labels = tmp_path / "gold.jsonl"
+    common = ["--pairs", str(pairs), "--labels", str(labels), "--limit", "12"]
+    expected = [c["pair_id"] for c in lab.pending(candidates, {}, seed=0)][:12]
+
+    _run_main(monkeypatch, common, "s\nu\nq\n")
+    assert len(lab.load_labels(labels)[0]) == 2
+
+    _run_main(monkeypatch, common, "s\n" * 10)
+    first, _ = lab.load_labels(labels)
+    assert set(first) == set(expected)
+    assert len(first) == 12
+
+    lines_before = labels.read_text(encoding="utf-8").splitlines()
+    _run_main(monkeypatch, common, "s\n" * 3)
+    assert labels.read_text(encoding="utf-8").splitlines() == lines_before
+    assert "All 12 pair(s) in this slice are labelled." in capsys.readouterr().out
 
 
 def test_recheck_sample_only_returns_labelled_pairs():

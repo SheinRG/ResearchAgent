@@ -157,10 +157,25 @@ def pending(candidates: list[dict], labelled: dict[str, dict], seed: int = 0) ->
     Shuffled because capture emits a sentence's cited and swapped pairs
     adjacently, and labelling them back to back judges the second relative to
     the first. Seeded so a resumed session continues the same order.
+
+    The shuffle happens before the filter, on the full candidate list. Shuffling
+    a shorter list (the unlabelled remainder) with the same seed gives a
+    different permutation, so a resumed session would see a different order
+    and ``--limit`` would select different pairs.
     """
-    remaining = [c for c in candidates if c.get("pair_id") not in labelled]
-    random.Random(seed).shuffle(remaining)
-    return remaining
+    shuffled = list(candidates)
+    random.Random(seed).shuffle(shuffled)
+    return [c for c in shuffled if c.get("pair_id") not in labelled]
+
+
+def gold_slice(candidates: list[dict], seed: int = 0, limit: Optional[int] = None) -> list[dict]:
+    """
+    The first N in seeded order, independent of what is labelled.
+
+    This is what makes ``--limit N`` mean the same pairs in every session and in
+    the manifest.
+    """
+    return pending(candidates, {}, seed=seed)[: limit or None]
 
 
 def recheck_sample(
@@ -392,7 +407,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Hand-label citation-judge pairs.")
     parser.add_argument("--pairs", default=str(DEFAULT_PAIRS), help="Capture output (JSONL).")
     parser.add_argument("--labels", default=str(DEFAULT_LABELS), help="Label file (JSONL).")
-    parser.add_argument("--limit", type=int, default=0, help="Stop after this many pairs.")
+    parser.add_argument(
+        "--limit", type=int, default=0,
+        help="Label only the first N in the seeded order. Resuming with the same N "
+             "continues the same slice.",
+    )
     parser.add_argument("--seed", type=int, default=0, help="Presentation-order seed.")
     parser.add_argument("--stats", action="store_true", help="Show progress and stop.")
     parser.add_argument(
@@ -424,7 +443,7 @@ def main() -> int:
         # set is defined by the seeded order and the limit, so the guard can be
         # exported (and the training data built) while labelling is still in
         # progress. What must never drift is the --limit used here and there.
-        gold = pending(candidates, {}, seed=args.seed)[: args.limit or None]
+        gold = gold_slice(candidates, seed=args.seed, limit=args.limit)
         manifest = build_manifest(gold, seed=args.seed, limit=args.limit or len(gold))
         out = Path(args.manifest)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -462,17 +481,16 @@ def main() -> int:
         _print_agreement(agreement(first, recheck))
         return 0
 
-    queue = pending(candidates, first, seed=args.seed)
+    # The slice is bounded by --limit before filtering, so resuming continues the
+    # same pairs rather than taking the next N of whatever is left.
+    slice_ = gold_slice(candidates, seed=args.seed, limit=args.limit)
+    queue = [c for c in slice_ if c.get("pair_id") not in first]
     if not queue:
-        print("Every candidate is labelled.")
+        print(f"All {len(slice_)} pair(s) in this slice are labelled.")
         _print_stats(label_stats(candidates, first))
         return 0
 
-    run_session(
-        queue, labels_path,
-        pass_no=1, seed=args.seed,
-        limit=args.limit or None,
-    )
+    run_session(queue, labels_path, pass_no=1, seed=args.seed)
     first, _ = load_labels(labels_path)
     _print_stats(label_stats(candidates, first))
     return 0

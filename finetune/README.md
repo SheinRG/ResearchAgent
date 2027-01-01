@@ -62,10 +62,9 @@ queries disjoint from the 15 already used.
 ## Status
 
 - [x] Milestone 0 — Tier 1 safety items
-- [ ] Milestone 1 — measurement spine. Tooling and the lexical and both prompted
-      baselines done at 200/200; the zero-shot Qwen3-1.7B baseline has a notebook
-      (`01_zero_shot_baseline.ipynb`) awaiting its Colab run, which must happen
-      before labelling. **Blocked on ~200 hand labels**, which cannot be delegated to a
+- [ ] Milestone 1 — measurement spine. Tooling and all four baselines (lexical,
+      both prompted, and zero-shot Qwen3-1.7B) done at 200/200; the zero-shot run
+      predates any gold label. **Blocked on ~200 hand labels**, which cannot be delegated to a
       model without changing what the gold set means. Ends at the gate in
       `PREREGISTRATION.md`.
 - [ ] Milestone 2 — training data. Public slice builder written and tested, but
