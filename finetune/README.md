@@ -68,8 +68,9 @@ queries disjoint from the 15 already used.
       before labelling. **Blocked on ~200 hand labels**, which cannot be delegated to a
       model without changing what the gold set means. Ends at the gate in
       `PREREGISTRATION.md`.
-- [ ] Milestone 2 — training data. Public slice built; in-domain slice waits on
-      the gate, since it costs Tavily credits that are wasted if the gate says
+- [ ] Milestone 2 — training data. Public slice builder written and tested, but
+      no build report is committed, so the build still has to be run; in-domain
+      slice waits on the gate, since it costs Tavily credits that are wasted if the gate says
       the framing has no headroom.
 - [ ] Milestone 3 — QLoRA + ablations
 - [ ] Milestone 4 — wire into the harness + writeup
