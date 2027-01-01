@@ -1,0 +1,41 @@
+{
+  "judge": "Qwen/Qwen3-1.7B zero-shot",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "model_revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+  "repo_commit": "32910a5394b18534a23c2e1399a9e5c39fbc5671",
+  "gold_manifest_created": "2026-09-01T20:15:48+00:00",
+  "n": 200,
+  "prompt": "evals.judge._SYSTEM + build_prompt (imported)",
+  "thinking": false,
+  "quantisation": {
+    "load_in_4bit": true,
+    "quant_type": "nf4",
+    "double_quant": true,
+    "compute_dtype": "torch.bfloat16"
+  },
+  "scoring": "first-token probability summed over spelling variants, renormalised over the two answers; verdict = larger (fixed 0.5)",
+  "gpu": "Tesla T4",
+  "versions": {
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "bitsandbytes": "0.51.0",
+    "python": "3.13.18"
+  },
+  "first_prediction_at": "2027-01-01T20:17:53+00:00",
+  "last_prediction_at": "2027-01-01T20:20:05+00:00",
+  "label_free_summary": {
+    "judged_supported_by_pair_type": {
+      "cited": {
+        "n": 126,
+        "judged_supported": 0.6746
+      },
+      "swapped": {
+        "n": 74,
+        "judged_supported": 0.3108
+      }
+    },
+    "mass_min": 0.002925,
+    "mass_median": 0.905393,
+    "n_mass_below_0.5": 23
+  }
+}
